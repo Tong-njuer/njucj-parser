@@ -4,12 +4,11 @@ import cjcj.executor.utils.*
 import cjcj.scanner.TokenKind
 
 public func opTypeArithmetic(x: CJType, y: CJType, op: TokenKind): CJType {
-    if (x == TypeManager.TInt64 && y == TypeManager.TInt64) {
+    if (TypeManager.isSubtype(TypeManager.TInt64, x) && TypeManager.isSubtype(TypeManager.TInt64, y)) {
         TypeManager.TInt64
-    } else if (op == TokenKind.ADD && x == TypeManager.TString && y == TypeManager.TString) {
+    } else if (op == TokenKind.ADD && TypeManager.isSubtype(TypeManager.TString, x) && TypeManager.isSubtype(TypeManager.TString, y)) {
         TypeManager.TString
-    } else if (op == TokenKind.MUL && ((x == TypeManager.TString && y == TypeManager.TInt64) || (x == TypeManager
-        .TInt64 && y == TypeManager.TString))) {
+    } else if (op == TokenKind.MUL && ((TypeManager.isSubtype(TypeManager.TString, x) && TypeManager.isSubtype(TypeManager.TInt64, y)) || (TypeManager.isSubtype(TypeManager.TInt64, x) && TypeManager.isSubtype(TypeManager.TString, y)))) {
         TypeManager.TString
     } else {
         match (op) {
@@ -36,6 +35,8 @@ public func opTypeCompare(x: CJType, y: CJType, op: TokenKind): CJType {
             TypeManager.TBool || x == TypeManager.TUnit))) {
             return TypeManager.TBool
         }
+    } else if (x == TypeManager.TNothing || y == TypeManager.TNothing) {
+        return TypeManager.TBool
     }
     match (op) {
         case TokenKind.LT | TokenKind.LE | TokenKind.GT | TokenKind.GE => throw CjcjRuntimeError(
@@ -51,11 +52,11 @@ public func opTypeCompare(x: CJType, y: CJType, op: TokenKind): CJType {
 public func opTypeUnary(x: CJType, op: TokenKind) {
     match (op) {
         case TokenKind.NOT =>
-            if (x != TypeManager.TBool) {
+            if (!TypeManager.isSubtype(TypeManager.TBool, x)) {
                 throw CjcjRuntimeError(ErrorCode.NOT_TYPE_MISMATCH, "Can't apply NOT operator to value: ${x}")
             }
         case TokenKind.SUB =>
-            if (x != TypeManager.TInt64) {
+            if (!TypeManager.isSubtype(TypeManager.TInt64, x)) {
                 throw CjcjRuntimeError(ErrorCode.NEG_TYPE_MISMATCH, "Can't apply NEGATE operator to value: ${x}")
             }
         case _ => throw Exception("Unknown unary operator: ${op}")

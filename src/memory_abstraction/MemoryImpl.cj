@@ -62,15 +62,15 @@ class MemoryImpl <: Memory {
         if (let Some(node) <- allocations.get(id)) {
             let record = records.remove(node)
             record.start = newStart
-            insertRecord(record)
+            allocations.add(id, insertRecord(record))
         } else {
             throw Exception("Object ${id.id} not found")
         }
     }
 
     public override func deallocate(id: ObjectID): Unit {
-        if (let Some(entry) <- allocations.get(id)) {
-            allocations.remove(id)
+        if (let Some(node) <- allocations.remove(id)) {
+            records.remove(node)
         } else {
             throw Exception("Object ${id.id} not found")
         }

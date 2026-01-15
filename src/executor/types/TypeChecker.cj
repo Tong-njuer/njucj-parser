@@ -68,7 +68,7 @@ public abstract class TypeChecker <: Visitor<CJType> {
             let left = expr.left.traverse(this)
             if (expr.oper.kind == TokenKind.AND || expr.oper.kind == TokenKind.OR) {
                 let isOr = (expr.oper.kind == TokenKind.OR)
-                if (left != TypeManager.TBool) {
+                if (!TypeManager.isSubtype(TypeManager.TBool, left)) {
                     throw CjcjRuntimeErrorWithLocation(if (isOr) {
                         ErrorCode.OR_TYPE_MISMATCH
                     } else {
@@ -76,7 +76,7 @@ public abstract class TypeChecker <: Visitor<CJType> {
                     }, "operator's left operand is not a Boolean: ${left}", expr)
                 }
                 let right = expr.right.traverse(this)
-                if (right != TypeManager.TBool) {
+                if (!TypeManager.isSubtype(TypeManager.TBool, right)) {
                     throw CjcjRuntimeErrorWithLocation(if (isOr) {
                         ErrorCode.OR_TYPE_MISMATCH
                     } else {
@@ -221,7 +221,7 @@ public abstract class TypeChecker <: Visitor<CJType> {
     }
 
     public func handleIf(expr: IfExpr, isValueUsed!: Bool) {
-        if (expr.condition.traverse(this) != TypeManager.TBool) {
+        if (!TypeManager.isSubtype(TypeManager.TBool, expr.condition.traverse(this))) {
             throw CjcjRuntimeErrorWithLocation(ErrorCode.IF_TYPE_MISMATCH, "if condition is not a Boolean",
                 expr.condition)
         }
@@ -254,7 +254,7 @@ public abstract class TypeChecker <: Visitor<CJType> {
     }
 
     public open override func visit(expr: WhileExpr): CJType {
-        if (expr.condition.traverse(this) != TypeManager.TBool) {
+        if (!TypeManager.isSubtype(TypeManager.TBool, expr.condition.traverse(this))) {
             throw CjcjRuntimeErrorWithLocation(ErrorCode.WHILE_TYPE_MISMATCH, "while condition is not a Boolean",
                 expr.condition)
         }
