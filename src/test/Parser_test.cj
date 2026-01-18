@@ -141,6 +141,20 @@ class ParserTests {
     }
 
     @TestCase
+    func funcTypeAndTupleType_test() {
+        let test: String = """
+            main(){
+                func f(g: (Int64, Bool) -> String, t: (Int64, Bool)): Unit {
+                }
+            }"""
+
+        let m: MainDecl = getMain(test)
+        let decl: FuncDecl = (m.block.nodes[0] as FuncDecl).getOrThrow()
+        @Assert(decl.params[0].paramType is FuncType)
+        @Assert(decl.params[1].paramType is TupleType)
+    }
+
+    @TestCase
     func classDecl_test() {
         let test: String = """
             class a {
@@ -198,6 +212,60 @@ class ParserTests {
         @Assert(program.decls[0] is ClassDecl)
         let classDecl = (program.decls[0] as ClassDecl).getOrThrow()
         @Assert(classDecl.body.decls.size == 4)
+    }
+
+    @TestCase
+    func classModifiers_test() {
+        let test: String = """
+            open class A {
+            }
+            abstract class B {
+            }
+            main(){
+            }"""
+
+        let program = parse(test).getOrThrow()
+        let aDecl = (program.decls[0] as ClassDecl).getOrThrow()
+        let bDecl = (program.decls[1] as ClassDecl).getOrThrow()
+        @Assert(aDecl.modifiers.size == 1)
+        @Assert(aDecl.modifiers[0].keyword.kind == TokenKind.OPEN)
+        @Assert(bDecl.modifiers.size == 1)
+        @Assert(bDecl.modifiers[0].keyword.kind == TokenKind.ABSTRACT)
+    }
+
+    @TestCase
+    func funcModifiers_test() {
+        let test: String = """
+            open func f(): Unit {
+            }
+            override func g(): Unit {
+            }
+            main(){
+            }"""
+
+        let program = parse(test).getOrThrow()
+        let fDecl = (program.decls[0] as FuncDecl).getOrThrow()
+        let gDecl = (program.decls[1] as FuncDecl).getOrThrow()
+        @Assert(fDecl.modifiers.size == 1)
+        @Assert(fDecl.modifiers[0].keyword.kind == TokenKind.OPEN)
+        @Assert(gDecl.modifiers.size == 1)
+        @Assert(gDecl.modifiers[0].keyword.kind == TokenKind.OVERRIDE)
+    }
+
+    @TestCase
+    func interfaceBodylessFunc_test() {
+        let test: String = """
+            interface I {
+                func f(): Int64
+            }
+            main(){
+            }"""
+
+        let program = parse(test).getOrThrow()
+        let decl = (program.decls[0] as InterfaceDecl).getOrThrow()
+        @Assert(decl.body.decls.size == 1)
+        let fDecl = (decl.body.decls[0] as FuncDecl).getOrThrow()
+        @Assert(fDecl.block.isNone())
     }
 
     @TestCase
@@ -374,6 +442,22 @@ class ParserTests {
     }
 
     @TestCase
+    func callExprWithGenericCallee_test() {
+        let test: String = """
+            func box<T>(v: T): T {
+                v
+            }
+            main(){
+                box<Int64>(1)
+            }"""
+
+        let m: MainDecl = getMain(test)
+        let callExpr = (m.block.nodes[0] as CallExpr).getOrThrow()
+        let callee = (callExpr.callee as RefExpr).getOrThrow()
+        @Assert(callee.typeArguments.size == 1)
+    }
+
+    @TestCase
     func returnExpr_test() {
         let test: String = """
             main(){
@@ -404,6 +488,43 @@ class ParserTests {
             }"""
         let m: MainDecl = getMain(test)
         @Assert(m.block.nodes.iterator().all({ n => n is ReturnExpr }))
+    }
+
+    @TestCase
+    func isAsExpr_test() {
+        let test: String = """
+            main(){
+                let x: Any = 1
+                x is Int64
+                x as Int64
+            }"""
+
+        let m: MainDecl = getMain(test)
+        @Assert(m.block.nodes[1] is IsExpr)
+        @Assert(m.block.nodes[2] is AsExpr)
+    }
+
+    @TestCase
+    func tupleExpr_test() {
+        let test: String = """
+            main(){
+                (1, 2, 3)
+            }"""
+
+        let m: MainDecl = getMain(test)
+        @Assert(m.block.nodes[0] is TupleExpr)
+    }
+
+    @TestCase
+    func indexAccess_test() {
+        let test: String = """
+            main(){
+                let a = 1
+                a[0]
+            }"""
+
+        let m: MainDecl = getMain(test)
+        @Assert(m.block.nodes[1] is IndexAccess)
     }
 
     @TestCase
@@ -442,6 +563,24 @@ class ParserTests {
     }
 
     @TestCase
+    func memberAccessWithTypeArguments_test() {
+        let test: String = """
+            class Option<T> {
+                func Some<R>(v: R): R {
+                    v
+                }
+            }
+            main(){
+                Option<Int64>.Some<Int64>(1)
+            }"""
+
+        let m: MainDecl = getMain(test)
+        let callExpr = (m.block.nodes[0] as CallExpr).getOrThrow()
+        let access = (callExpr.callee as MemberAccess).getOrThrow()
+        @Assert(access.typeArguments.size == 1)
+    }
+
+    @TestCase
     func primitiveTypeExpr_test() {
         let test: String = """
             main(){
@@ -450,6 +589,20 @@ class ParserTests {
             }"""
         let m: MainDecl = getMain(test)
         @Assert(m.block.nodes.iterator().all({ n => n is PrimitiveTypeExpr }))
+    }
+
+    @TestCase
+    func optionPrefixType_test() {
+        let test: String = """
+            main(){
+                let x: ?Int64
+            }"""
+
+        let m: MainDecl = getMain(test)
+        let decl = (m.block.nodes[0] as VarDecl).getOrThrow()
+        let refType = (decl.declType.getOrThrow() as RefType).getOrThrow()
+        @Assert(refType.typeName.value == "Option")
+        @Assert(refType.typeArguments.size == 1)
     }
 
     @TestCase
@@ -463,6 +616,31 @@ class ParserTests {
             main(){
             }"""
         @Assert(parse(test).isSome())
+    }
+
+    @TestCase
+    func superCallAndThisExpr_test() {
+        let test: String = """
+            open class A {
+                open func f(): Unit {
+                }
+            }
+            class B <: A {
+                func g(): Unit {
+                    super.f()
+                    this
+                }
+            }
+            main(){
+            }"""
+
+        let program = parse(test).getOrThrow()
+        let classB = (program.decls[1] as ClassDecl).getOrThrow()
+        let funcG = (classB.body.decls[0] as FuncDecl).getOrThrow()
+        let callExpr = (funcG.block.getOrThrow().nodes[0] as CallExpr).getOrThrow()
+        let access = (callExpr.callee as MemberAccess).getOrThrow()
+        @Assert(access.baseExpr is ThisSuperExpr)
+        @Assert(funcG.block.getOrThrow().nodes[1] is ThisSuperExpr)
     }
 
     @TestCase

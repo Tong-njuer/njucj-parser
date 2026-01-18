@@ -6,9 +6,12 @@ import cjcj.scanner.TokenKind
 public func opTypeArithmetic(x: CJType, y: CJType, op: TokenKind): CJType {
     if (TypeManager.isSubtype(TypeManager.TInt64, x) && TypeManager.isSubtype(TypeManager.TInt64, y)) {
         TypeManager.TInt64
-    } else if (op == TokenKind.ADD && TypeManager.isSubtype(TypeManager.TString, x) && TypeManager.isSubtype(TypeManager.TString, y)) {
+    } else if (op == TokenKind.ADD && TypeManager.isSubtype(TypeManager.TString, x) && TypeManager.isSubtype(
+        TypeManager.TString, y)) {
         TypeManager.TString
-    } else if (op == TokenKind.MUL && ((TypeManager.isSubtype(TypeManager.TString, x) && TypeManager.isSubtype(TypeManager.TInt64, y)) || (TypeManager.isSubtype(TypeManager.TInt64, x) && TypeManager.isSubtype(TypeManager.TString, y)))) {
+    } else if (op == TokenKind.MUL && ((TypeManager.isSubtype(TypeManager.TString, x) && TypeManager.isSubtype(
+        TypeManager.TInt64, y)) || (TypeManager.isSubtype(TypeManager.TInt64, x) && TypeManager.isSubtype(
+        TypeManager.TString, y)))) {
         TypeManager.TString
     } else {
         match (op) {

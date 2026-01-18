@@ -12,6 +12,9 @@ extend BuiltInValue {
             case BuiltInValue.FnIsSome => Value.VFunc(FuncValue.BuiltIn("isSome", builtin_isSome), self)
             case BuiltInValue.FnIsNone => Value.VFunc(FuncValue.BuiltIn("isNone", builtin_isNone), self)
             case BuiltInValue.FnGetOrThrow => Value.VFunc(FuncValue.BuiltIn("getOrThrow", builtin_getOrThrow), self)
+            case BuiltInValue.FnPanic => Value.VFunc(FuncValue.BuiltIn("panic", builtin_panic), self)
+            case BuiltInValue.FnRefEq => Value.VFunc(FuncValue.BuiltIn("refEq", builtin_refEq), self)
+            case BuiltInValue.FnGc => Value.VFunc(FuncValue.BuiltIn("gc", builtin_gc), self)
         }
     }
 }
@@ -48,4 +51,20 @@ func builtin_getOrThrow(self: ?Value, _: Array<Value>): Value {
             "Called getOrThrow on None Option")
         case _ => unreachable()
     }
+}
+
+func builtin_panic(_: ?Value, args: Array<Value>): Value {
+    throw CjcjRuntimeError(ErrorCode.RUNTIME_PANIC, args[0].toPrintedString())
+}
+
+func builtin_refEq(_: ?Value, args: Array<Value>): Value {
+    match ((args[0], args[1])) {
+        case (Value.VObject(a), Value.VObject(b)) => Value.VBoolean(refEq(a, b))
+        case _ => unreachable()
+    }
+}
+
+func builtin_gc(_: ?Value, _: Array<Value>): Value {
+    HeapManager.INSTANCE.collectGarbage()
+    Value.VUnit
 }

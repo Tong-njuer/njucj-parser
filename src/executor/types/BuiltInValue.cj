@@ -7,4 +7,7 @@ public enum BuiltInValue {
     | FnIsSome
     | FnIsNone
     | FnGetOrThrow
+    | FnPanic
+    | FnRefEq
+    | FnGc
 }

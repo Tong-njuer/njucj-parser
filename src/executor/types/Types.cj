@@ -1,6 +1,7 @@
 package cjcj.executor.types
 
 import std.deriving.Derive
+import std.collection.ArrayList
 
 @Derive[Equatable, Hashable, ToString]
 public struct TypeId {
@@ -113,13 +114,89 @@ public class TOption <: CJType {
 }
 
 public class TClass <: CJType {
+    private var superClass_: ?TClass = None
+    private var interfaces_: ArrayList<TInterface> = ArrayList()
+    private var isOpen_: Bool = false
+    private var isAbstract_: Bool = false
+    private var hasExplicitInit_: Bool = false
+    private var explicitSuperInit_: Bool = false
+
     TClass(id: TypeId, name: String) {
         super(id, name)
+    }
+
+    public func setHierarchy(superClass: ?TClass, interfaces: ArrayList<TInterface>): Unit {
+        superClass_ = superClass
+        interfaces_ = interfaces
+    }
+
+    public func setModifiers(isOpen: Bool, isAbstract: Bool): Unit {
+        isOpen_ = isOpen
+        isAbstract_ = isAbstract
+    }
+
+    public func setInitFlags(hasExplicitInit: Bool, explicitSuperInit: Bool): Unit {
+        hasExplicitInit_ = hasExplicitInit
+        explicitSuperInit_ = explicitSuperInit
     }
 
     public prop name: String {
         get() {
             toString()
+        }
+    }
+
+    public prop superClass: ?TClass {
+        get() {
+            superClass_
+        }
+    }
+
+    public prop interfaces: ArrayList<TInterface> {
+        get() {
+            interfaces_
+        }
+    }
+
+    public prop isOpen: Bool {
+        get() {
+            isOpen_
+        }
+    }
+
+    public prop isAbstract: Bool {
+        get() {
+            isAbstract_
+        }
+    }
+
+    public prop hasExplicitInit: Bool {
+        get() {
+            hasExplicitInit_
+        }
+    }
+
+    public prop explicitSuperInit: Bool {
+        get() {
+            explicitSuperInit_
+        }
+    }
+}
+
+public class TInterface <: CJType {
+    private var superInterfaces_: ArrayList<TInterface> = ArrayList()
+
+    TInterface(id: TypeId, name: String) {
+        super(id, name)
+    }
+
+    public func setSuperInterfaces(supers: ArrayList<TInterface>): Unit {
+        superInterfaces_ = supers
+    }
+
+    public prop superInterfaces: ArrayList<TInterface> {
+        get() {
+            superInterfaces_
         }
     }
 }

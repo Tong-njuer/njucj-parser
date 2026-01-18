@@ -17,7 +17,7 @@ class LValueEvaluator <: Visitor<LValue> {
     public override func visit(member: MemberAccess): LValue {
         let baseVal = member.baseExpr.traverse(evaluator)
         match (baseVal) {
-            case VObject(_, ctx) => LValue(context: ctx, name: member.field.value)
+            case VObject(obj) => LValue(context: obj.context, name: member.field.value)
             case _ => unreachable()
         }
     }

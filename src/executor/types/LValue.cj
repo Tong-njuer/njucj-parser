@@ -16,7 +16,7 @@ class LValueTypeChecker <: Visitor<LValue> {
 
     public override func visit(member: MemberAccess): LValue {
         let baseType = member.baseExpr.traverse(checker)
-        if (!(baseType is TClass)) {
+        if (!(baseType is TClass) && !(baseType is TInterface)) {
             throw CjcjRuntimeErrorWithLocation(ErrorCode.UNDEFINED_VAR,
                 "Member access on non-object type, trying to access undefined member vars.", member)
         }

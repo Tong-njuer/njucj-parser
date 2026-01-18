@@ -40,26 +40,30 @@ public open class Evaluator <: Visitor<Value> {
     public Evaluator(var context: Context) {}
 
     public func evalBody(block: Block): Value {
-        var returnVal: Value
+        Runtime.pushContext(context)
         try {
-            returnVal = block.traverse(this)
-        } catch (e: ReturnEffect) {
-            returnVal = e.value
+            var returnVal: Value
+            try {
+                returnVal = block.traverse(this)
+            } catch (e: ReturnEffect) {
+                returnVal = e.value
+            }
+            returnVal
+        } finally {
+            Runtime.popContext()
         }
-        returnVal
     }
 
     public open override func visit(_: Program): Value {
         throw UnsupportedException("Unimplemented method for Visitor : Program")
     }
+
     public open override func visit(expr: BinaryExpr): Value {
         let left = expr.left.traverse(this)
         if (expr.oper.kind == TokenKind.AND || expr.oper.kind == TokenKind.OR) {
             let isOr = (expr.oper.kind == TokenKind.OR)
             let lvalue = left.castBooleanOrThrow()
             if ((lvalue && isOr) || (!lvalue && !isOr)) {
-                // when and: isOr = false, return false
-                // when or: isOr = true, return true
                 return Value.from(isOr)
             }
             let right = expr.right.traverse(this)
@@ -149,9 +153,10 @@ public open class Evaluator <: Visitor<Value> {
 
     public open override func visit(expr: IfExpr): Value {
         if (expr.condition.traverse(this).castBooleanOrThrow()) {
-            expr.ifBlock.traverse(Evaluator(Context(context, TypeContext.getContext(expr.ifBlock))))
+            Evaluator(Context(context, TypeContext.getContext(expr.ifBlock))).evalBody(expr.ifBlock)
         } else if (expr.elseBranch is Block) {
-            expr.elseBranch.traverse(Evaluator(Context(context, TypeContext.getContext(expr.elseBranch))))
+            let elseBlock = (expr.elseBranch as Block).getOrThrow()
+            Evaluator(Context(context, TypeContext.getContext(elseBlock))).evalBody(elseBlock)
         } else {
             expr.elseBranch.traverse(this)
         }
@@ -160,7 +165,7 @@ public open class Evaluator <: Visitor<Value> {
     public open override func visit(expr: WhileExpr): Value {
         while (expr.condition.traverse(this).castBooleanOrThrow()) {
             try {
-                expr.block.traverse(Evaluator(Context(context, TypeContext.getContext(expr.block))))
+                Evaluator(Context(context, TypeContext.getContext(expr.block))).evalBody(expr.block)
             } catch (_: ContinueEffect) {
                 continue
             } catch (_: BreakEffect) {
@@ -171,16 +176,46 @@ public open class Evaluator <: Visitor<Value> {
     }
 
     public open override func visit(call: CallExpr): Value {
+        if (let superCall: ThisSuperExpr <- call.callee && superCall.keyword.kind == TokenKind.SUPER) {
+            let selfValue = context.getThis()
+            let obj = match (selfValue) {
+                case Value.VObject(o) => o
+                case _ => unreachable()
+            }
+            let superCls = match (obj.ty.superClass) {
+                case Some(sc) => sc
+                case None => throw CjcjRuntimeError(ErrorCode.UNDEFINED_VAR, "No superclass found for super(...) call")
+            }
+            let superInit = match (superCls.members.getRecord("init")) {
+                case Some(rec) => rec.initialization.fnWithTyCtx
+                case None => throw Exception("Superclass init not found")
+            }
+            let fnWithCtx = FuncDeclWithContext(superInit, Context.globalContext)
+            let superFn = Value.VFunc(FuncValue.Normal(fnWithCtx), Some(Value.VObject(obj)))
+            withLocation(call) {
+                apply(superFn, call.arguments.iterator().map {it => it.traverse(this)})
+            }
+            return Value.VUnit
+        }
         match (TypeManager.getType(call.callee)) {
             case ty: TType =>
-                // init object
-                let ctxt = Context(Context.globalContext, ty.ty.members)
-                if (!(ty.ty is TClass)) {
-                    unreachable()
+                let cls = (ty.ty as TClass).getOrThrow {unreachable()}
+                if (cls.isAbstract) {
+                    throw CjcjRuntimeErrorWithLocation(ErrorCode.INIT_ABSTRACT_CLASS,
+                        "Cannot instantiate abstract class `${cls.name}`.", call)
                 }
-                let obj = Value.VObject(ty.ty, ctxt)
+                let ctxt = Context(Context.globalContext, cls.members)
+                let inst = ObjectInstance(cls, ctxt)
+                let obj = Value.VObject(inst)
+                ctxt.declareThis(obj)
                 ctxt.syncFuncsForObject()
-                TypeManager.classTypeToDecl(ty.ty).body.traverse(Evaluator(ctxt))
+                initClassInstanceFields(cls, ctxt)
+                let fieldCount = TypeManager.getClassFieldCount(cls)
+                HeapManager.INSTANCE.allocateObject(inst, UInt64(fieldCount))
+
+                if (TypeManager.shouldImplicitlyCallSuperInit(cls)) {
+                    callImplicitSuperInit(cls, obj)
+                }
                 if (let Some(fn) <- ctxt.tryGet("init")) {
                     withLocation(call) {
                         apply(fn, call.arguments.iterator().map {it => it.traverse(this)})
@@ -279,6 +314,24 @@ public open class Evaluator <: Visitor<Value> {
         arg.expr.traverse(this)
     }
 
+    public open override func visit(expr: IsExpr): Value {
+        let value = expr.expr.traverse(this)
+        let targetType = TypeManager.typeNodeToType(expr.typeNode)
+        let runtimeType = runtimeTypeOf(value)
+        Value.VBoolean(TypeManager.isSubtype(targetType, runtimeType))
+    }
+
+    public open override func visit(expr: AsExpr): Value {
+        let value = expr.expr.traverse(this)
+        let targetType = TypeManager.typeNodeToType(expr.typeNode)
+        let runtimeType = runtimeTypeOf(value)
+        if (TypeManager.isSubtype(targetType, runtimeType)) {
+            Value.VOption(Some(value))
+        } else {
+            Value.VOption(None)
+        }
+    }
+
     public open override func visit(_: TypeNode): Value {
         throw UnsupportedException("Unimplemented method for Visitor : Type Node")
     }
@@ -325,14 +378,27 @@ public open class Evaluator <: Visitor<Value> {
 
     public open override func visit(expr: MemberAccess): Value {
         match (TypeManager.getType(expr.baseExpr)) {
-            case ty: TType =>
-                // Currently there are no static members except built-ins
-                ty.members.getBuiltIn(expr.field.value).toValue(None)
+            case ty: TType => ty.members.getBuiltIn(expr.field.value).toValue(None)
             case baseType =>
+                if (let superExpr: ThisSuperExpr <- expr.baseExpr && superExpr.keyword.kind == TokenKind.SUPER) {
+                    let selfValue = context.getThis()
+                    let obj = match (selfValue) {
+                        case Value.VObject(o) => o
+                        case _ => unreachable()
+                    }
+                    let superCls = match (obj.ty.superClass) {
+                        case Some(sc) => sc
+                        case None => throw CjcjRuntimeError(ErrorCode.UNDEFINED_VAR,
+                            "No superclass for super member access")
+                    }
+                    return withLocation(expr) {
+                        getSuperMemberValue(superCls, obj, expr.field.value)
+                    }
+                }
                 let base = expr.baseExpr.traverse(this)
                 match (base) {
                     case Value.VOption(_) => baseType.members.getBuiltIn(expr.field.value).toValue(base)
-                    case Value.VObject(_, ctxt) => withLocation(expr) {ctxt.get(expr.field.value)}
+                    case Value.VObject(obj) => withLocation(expr) {obj.context.get(expr.field.value)}
                     case _ => unreachable()
                 }
         }
@@ -376,5 +442,46 @@ public open class Evaluator <: Visitor<Value> {
 
     public open override func visit(_: InterfaceReference): Value {
         throw UnsupportedException("Unimplemented method for Visitor : Interface Reference")
+    }
+
+    private func runtimeTypeOf(value: Value): CJType {
+        match (value) {
+            case Value.VInteger(_) => TypeManager.TInt64
+            case Value.VBoolean(_) => TypeManager.TBool
+            case Value.VString(_) => TypeManager.TString
+            case Value.VUnit => TypeManager.TUnit
+            case Value.VObject(obj) => obj.ty
+            case Value.VOption(_) => TypeManager.getTOption(TypeManager.TAny)
+            case Value.VFunc(_, _) => TypeManager.getTFunction([], TypeManager.TAny)
+        }
+    }
+
+    private func callImplicitSuperInit(cls: TClass, obj: Value): Unit {
+        if (let Some(superCls) <- cls.superClass) {
+            if (let Some(rec) <- superCls.members.getRecord("init")) {
+                let fnWithCtx = FuncDeclWithContext(rec.initialization.fnWithTyCtx, Context.globalContext)
+                let superFn = Value.VFunc(FuncValue.Normal(fnWithCtx), Some(obj))
+                apply(superFn, ArrayList<Value>())
+            }
+        }
+    }
+
+    private func getSuperMemberValue(superCls: TClass, obj: ObjectInstance, name: String): Value {
+        if (let Some(rec) <- superCls.members.getRecord(name)) {
+            match (rec.defKind) {
+                case DefKind.Func =>
+                    let fnWithCtx = FuncDeclWithContext(rec.initialization.fnWithTyCtx, Context.globalContext)
+                    Value.VFunc(FuncValue.Normal(fnWithCtx), Some(Value.VObject(obj)))
+                case _ => obj.context.get(name)
+            }
+        } else {
+            throw CjcjRuntimeError(ErrorCode.UNDEFINED_VAR, "Member `${name}` not found in superclass.")
+        }
+    }
+
+    private func initClassInstanceFields(cls: TClass, ctxt: Context): Unit {
+        for (decl in TypeManager.getClassDeclChain(cls)) {
+            decl.body.traverse(Evaluator(ctxt))
+        }
     }
 }

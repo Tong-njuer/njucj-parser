@@ -157,6 +157,12 @@ public class TypeContext {
         context
     }
 
+    public static func resetForTests(): Unit {
+        contexts.clear()
+        globalContext.variables.clear()
+        globalContext.visibleParentVars.clear()
+    }
+
     public let variables = HashMap<String, TypeContextRecord>()
     public let visibleParentVars: HashSet<String>
     public let parent: ?TypeContext
@@ -199,6 +205,14 @@ public class TypeContext {
         variables.add(id, TypeContextRecord(DefKind.Type, level, TypeManager.getTType(ty), InitializationStatus.Type))
     }
 
+    public func declareType(ty!: CJType): Unit {
+        let id = ty.toString()
+        if (variables.contains(id)) {
+            throw CjcjRuntimeError(ErrorCode.DUPLICATED_DEF, "Type `${id}` is already declared.")
+        }
+        variables.add(id, TypeContextRecord(DefKind.Type, level, TypeManager.getTType(ty), InitializationStatus.Type))
+    }
+
     public func declare(id!: String, ty!: CJType, hasInitializer!: Bool, kind!: DefKind): Unit {
         if (variables.contains(id)) {
             throw CjcjRuntimeError(ErrorCode.DUPLICATED_DEF,
@@ -229,6 +243,10 @@ public class TypeContext {
                 "${capitalVarHint()} variable/function `${id}` is already declared.")
         }
         variables.add(id, TypeContextRecord(kind, level, ty, InitializationStatus.BuiltIn(builtIn)))
+    }
+
+    public func setRecord(id: String, record: TypeContextRecord): Unit {
+        variables.add(id, record)
     }
 
     private func getRecordFromParent(id: String): ?TypeContextRecord {

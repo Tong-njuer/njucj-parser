@@ -51,3 +51,4 @@ sealed interface Memory {
 }
 
 public let memory: Memory = MemoryImpl()
+public let MAX_ADDRESS: UInt64 = MemoryImpl.maxAddress

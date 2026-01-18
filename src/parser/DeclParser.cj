@@ -51,9 +51,9 @@ internal open class DeclParser {
     private func unnamedParameterList(): ArrayList<FuncParam> {
         let parameters: ArrayList<FuncParam> = ArrayList()
         let start: (Token, Int64) = helper.previousNonNLTokenWithIndex()
-        if (helper.check(TK.IDENTIFIER)) {
+        if (helper.check(TK.IDENTIFIER, TK.WILDCARD)) {
             do {
-                if (helper.check(TK.IDENTIFIER)) {
+                if (helper.check(TK.IDENTIFIER, TK.WILDCARD)) {
                     helper.skipNL()
                     if (parameters.size >= MAX_PARAM_NUMBER) {
                         throw helper.error(helper.previous(),
@@ -158,18 +158,18 @@ internal open class DeclParser {
             helper.skipNL()
             declType = nodeType(NodeIdManager.nextId(), name)
         }
-        helper.skipNL()
-
         // Sometimes functions might not have a block, e.g. in an interface, or an abstract class 
         var block_: ?Block = None
-        try {
-            block_ = block()
-        } catch (e: ConsumeError) {
-            if (e.message != "No Block") {
-                throw e
-            } else {
-                reporter.pop()
-                helper.retreat()
+        let hasBlock = helper.skipNLTry({=> helper.check(TK.LCURL)})
+        if (hasBlock) {
+            try {
+                block_ = block()
+            } catch (e: ConsumeError) {
+                if (e.message != "No Block") {
+                    throw e
+                } else {
+                    reporter.pop()
+                }
             }
         }
 
@@ -254,14 +254,21 @@ internal open class DeclParser {
         if (let Some(cmd) <- classMemberDeclaration()) {
             decls.add(cmd)
 
-            while (let Some(cmd) <- helper.tryParse(
+            while (true) {
+                if (helper.check(TK.RCURL)) {
+                    break
+                }
+                if (let Some(cmd) <- helper.tryParse(
                     {
                         =>
-                            helper.endPlus("", helper.peek(), helper.current);
+                            helper.endPlus("", helper.peek(), helper.current)
                             classMemberDeclaration()
                     }
                 )) {
-                decls.add(cmd)
+                    decls.add(cmd)
+                } else {
+                    break
+                }
             }
         }
         helper.endStar()
@@ -368,14 +375,21 @@ internal open class DeclParser {
         if (let Some(cmd) <- interfaceMemberDeclaration()) {
             decls.add(cmd)
 
-            while (let Some(cmd) <- helper.tryParse(
+            while (true) {
+                if (helper.check(TK.RCURL)) {
+                    break
+                }
+                if (let Some(cmd) <- helper.tryParse(
                     {
                         =>
-                            helper.endPlus("", helper.peek(), helper.current);
+                            helper.endPlus("", helper.peek(), helper.current)
                             interfaceMemberDeclaration()
                     }
                 )) {
-                decls.add(cmd)
+                    decls.add(cmd)
+                } else {
+                    break
+                }
             }
         }
         helper.endStar()

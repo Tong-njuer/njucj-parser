@@ -42,6 +42,11 @@ class ContextRecord {
 public class Context {
     public static let globalContext: Context = Context(TypeContext.globalContext)
 
+    public static func resetForTests(): Unit {
+        globalContext.variables.clear()
+        globalContext.thisVar = None
+    }
+
     private let variables = HashMap<String, ContextRecord>()
     private let parent: ?Context
     public let template: TypeContext
@@ -55,8 +60,10 @@ public class Context {
 
     prop self: ?Value {
         get() {
-            if (let CustomType(ty) <- template.level) {
-                Some(Value.VObject(TypeManager.getType(ty), this))
+            if (let Some(s) <- thisVar) {
+                Some(s)
+            } else if (let CustomType(ty) <- template.level) {
+                Some(Value.VObject(ObjectInstance((TypeManager.getType(ty) as TClass).getOrThrow(), this)))
             } else {
                 None
             }
@@ -110,6 +117,23 @@ public class Context {
         thisVar = Some(value)
     }
 
+    public func parentContext(): ?Context {
+        parent
+    }
+
+    public func collectValues(): ArrayList<Value> {
+        let values: ArrayList<Value> = ArrayList()
+        for ((_, record) in variables) {
+            if (let Some(v) <- record.value) {
+                values.add(v)
+            }
+        }
+        if (let Some(v) <- thisVar) {
+            values.add(v)
+        }
+        values
+    }
+
     public func getThis(): Value {
         if (let Some(self) <- thisVar) {
             self
@@ -147,8 +171,8 @@ public class Context {
     }
 
     private func getRecordFromInstance(id: String, self: Value): ?ContextRecord {
-        if (let Value.VObject(_, ctxt) <- self) {
-            ctxt.getRecord(id)
+        if (let Value.VObject(obj) <- self) {
+            obj.context.getRecord(id)
         } else {
             unreachable()
         }

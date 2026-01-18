@@ -49,6 +49,17 @@ public enum ErrorCode {
     | INDEX_BASE_TYPE_MISMATCH // 试图对非元组类型进行索引操作。
     | MEMBER_NOT_INITIALIZED_AFTER_INIT // 构造函数执行完毕后，类的成员变量未被初始化。
     | ASSIGN_IMMUT_DECL // 试图给带有初始化表达式的通过 `let` 定义的不可变变量或函数、类赋值。
+    | SUPER_TYPE_NOT_EXTENSIBLE // 子类或接口继承了不可继承的类型。
+    | MISPLACED_SUPERCLASS // 继承列表中类类型不在首位。
+    | UNIMPLEMENTED_ABSTRACT_MEMBER // 子类未实现抽象成员函数。
+    | NOT_OVERRIDING // 成员函数未正确覆盖父类/接口成员函数。
+    | CANNOT_OVERRIDE // 尝试覆盖不可覆盖的成员函数。
+    | INHERITED_FUNC_TYPE_CONFLICT // 继承的同名成员函数参数列表冲突。
+    | INHERITED_FUNC_MULTIPLE_IMPLEMENTATION // 继承的同名成员函数有多个实现。
+    | INIT_ABSTRACT_CLASS // 试图实例化抽象类。
+    | SUPER_NOT_INITIALIZED // 子类构造器未首先调用父类构造器且父类构造器带参。
+    | MISPLACED_SUPER_INIT_CALL // super(...) 调用不在构造器首个表达式位置或位置非法。
+    | RUNTIME_PANIC // 调用 panic(msg) 触发运行时错误。
 }
 
 public open class CjcjRuntimeError <: Exception {

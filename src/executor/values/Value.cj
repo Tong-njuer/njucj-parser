@@ -37,7 +37,7 @@ public enum Value <: ToString {
     | VBoolean(Bool)
     | VUnit
     | VFunc(FuncValue, ?Value)
-    | VObject(CJType, Context)
+    | VObject(ObjectInstance)
     | VOption(?Value)
 
     public func toString(): String {
@@ -52,7 +52,7 @@ public enum Value <: ToString {
             case VUnit => "()"
             case VFunc(f, None) => f.toString()
             case VFunc(f, Some(v)) => v.toValueString() + "." + f.toString()
-            case VObject(t, _) => "<Object of type ${t}>"
+            case VObject(obj) => "<Object of type ${obj.ty}>"
             case VOption(Some(v)) => "Some(" + v.toValueString() + ")"
             case VOption(None) => "None"
         }
@@ -66,7 +66,7 @@ public enum Value <: ToString {
             case VUnit => "()"
             case VFunc(f, None) => f.toString()
             case VFunc(f, Some(v)) => v.toValueString() + "." + f.toString()
-            case VObject(t, c) => "<Object of type ${t}>"
+            case VObject(obj) => "<Object of type ${obj.ty}>"
             case VOption(Some(v)) => "Some(" + v.toPrintedString() + ")"
             case VOption(None) => "None"
         }
