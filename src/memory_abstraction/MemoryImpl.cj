@@ -17,9 +17,11 @@ class MemoryRecord <: ToString {
 }
 
 class MemoryImpl <: Memory {
-    public static redef prop maxAddress: UInt64 {
+    public static let maxAddress_: UInt64 = 4096
+
+    public override prop maxAddress: UInt64 {
         get() {
-            4096
+            maxAddress_
         }
     }
 
@@ -28,7 +30,7 @@ class MemoryImpl <: Memory {
         [
             // Just pass whatever object here for the sentinels
             MemoryRecord(ObjectID(1), 0, 0, allocations),
-            MemoryRecord(ObjectID(2), maxAddress, 0, allocations)
+            MemoryRecord(ObjectID(2), maxAddress_, 0, allocations)
         ]
     )
     private var nextID: UInt64 = 10
@@ -36,7 +38,7 @@ class MemoryImpl <: Memory {
     private func insertRecord(record: MemoryRecord): LinkedListNode<MemoryRecord> {
         var current = records.firstNode.getOrThrow()
         while (let Some(next) <- current.next) {
-            if (record.start < next.value.start) {
+            if (record.start <= next.value.start) {
                 if (record.start < current.value.end) {
                     throw Exception("Memory overlap detected: ${record} is overlapping with ${current.value}")
                 } else if (record.end > next.value.start) {

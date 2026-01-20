@@ -47,8 +47,8 @@ sealed interface Memory {
      * The address space is [0, maxAddress)
      * The program guarantees to use memory of at most maxAddress / 2 units
      */
-    static prop maxAddress: UInt64
+    prop maxAddress: UInt64
 }
 
 public let memory: Memory = MemoryImpl()
-public let MAX_ADDRESS: UInt64 = MemoryImpl.maxAddress
+public let MAX_ADDRESS: UInt64 = MemoryImpl.maxAddress_
